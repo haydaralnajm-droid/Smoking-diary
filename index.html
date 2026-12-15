@@ -94,6 +94,10 @@ h2{font-size:22px;font-weight:900;margin:4px 0 12px;color:var(--nT)}
 .big.t{background:var(--teal);color:#06303a}.big.o{background:var(--orange);color:#fff}
 .big.ghost{background:var(--chip);color:var(--ink);font-size:17px;padding:13px;border:2px solid var(--line)}
 .big:disabled{opacity:.55;cursor:default}
+.big.line{background:transparent;color:var(--nT);border:2px solid var(--navy)}
+.fmt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}.fmt button{min-height:52px;border-radius:14px;border:2px solid var(--line);background:var(--chip);font-size:18px;font-weight:900}
+.fmt button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.warn{background:light-dark(#FFF1E4,#3a2610);border:2px solid var(--orange);border-radius:18px;padding:14px;margin:0 0 12px;font-size:16px}.warn b{display:block;font-size:17px;margin-bottom:4px}.warn .big{margin:10px 0 0}
 .wa-open{display:block;text-align:center;font-weight:800;color:light-dark(#128C7E,#4fe08a);padding:10px;font-size:18px}
 #msg{min-height:1.6em;font-weight:800;color:var(--teal);text-align:center;font-size:18px}
 details{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-top:10px}
@@ -107,10 +111,18 @@ details ol{margin:8px 0 0;padding-inline-start:20px;font-size:16px}
 <section class="view" id="sendV" hidden><div class="pad">
   <h2>أرسل سجلّك للعيادة</h2>
   <div id="fileMode">
-    <button class="big wa" id="sendPdf">أرسل ملف PDF للعيادة</button>
-    <button class="big t" id="sendX">أرسل ملف Excel للعيادة</button>
+    <p class="fl" style="margin-top:0">نوع الملف</p>
+    <div class="fmt" id="fmt"><button type="button" data-f="pdf" aria-pressed="true">PDF</button><button type="button" data-f="xlsx" aria-pressed="false">Excel</button></div>
+    <button class="big wa" id="sendFile">أرسل الملف للعيادة</button>
+    <button class="big line" id="dlFile">تنزيل الملف</button>
     <p class="hint" id="fileHint"></p>
-    <a class="wa-open" id="waOpen" href="https://wa.me/9647729256896" target="_blank" rel="noopener noreferrer" hidden>افتح واتساب العيادة</a>
+    <div class="warn" id="noShare" hidden>
+      <b>هذا المتصفح ما يگدر يرسل ملفات.</b>
+      <span>افتح الرابط بـ Chrome إذا موبايلك أندرويد، أو بـ Safari إذا آيفون. لا تفتحه من داخل تطبيق ثاني.</span>
+      <a class="big line" id="openChrome" href="#" hidden>افتح بـ Chrome</a>
+      <button class="big line" id="cpLink">نسخ رابط التطبيق</button>
+    </div>
+    <a class="wa-open" id="waOpen" href="https://wa.me/9647729256896" target="_blank" rel="noopener noreferrer" hidden>افتح واتساب العيادة وأرفق الملف</a>
   </div>
   <div id="textMode" hidden>
     <a class="big wa" id="waSend" href="#" target="_blank" rel="noopener noreferrer">أرسل للعيادة بالواتساب</a>
@@ -493,21 +505,31 @@ async function prepare(){
   catch(e){files={v:-1};say('صار خطأ بتجهيز الملف، جرّب مرة ثانية')}
   busy=false;if(v!==ver)return prepare();updSend();
 }
+let fmt='pdf';
+const canShareFile=f=>{try{return !!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){return false}};
+const SHARE_OK=!FRAMED&&canShareFile(new File(['x'],'test.pdf',{type:'application/pdf'}));
+const ANDROID=/Android/i.test(navigator.userAgent);
 function updSend(){if(FRAMED)return;const has=S.entries.length,ok=files.v===ver;
-  $('sendPdf').disabled=$('sendX').disabled=!!has&&!ok;
-  $('fileHint').textContent=!has?'سجّل أول شي، وبعدين أرسل الملف.':ok?'تطلعلك قائمة المشاركة: اختار واتساب، وبعدين محادثة العيادة (07729256896).':'جاري تجهيز الملف…'}
+  $('sendFile').disabled=$('dlFile').disabled=!!has&&!ok;
+  $('fileHint').textContent=!has?'سجّل أول شي، وبعدين أرسل الملف.':!ok?'جاري تجهيز الملف…':SHARE_OK?
+    '«أرسل» يفتح قائمة المشاركة: اختار واتساب، وبعدين محادثة العيادة (07729256896). «تنزيل» يحفظ الملف بموبايلك.':
+    '«تنزيل» يحفظ الملف بموبايلك، وبعدين ترفقه بمحادثة العيادة بالواتساب (07729256896).'}
 const saveFile=f=>{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download='smoking-diary-'+ymd(new Date())+'.'+f.name.split('.').pop();document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
-  say('انحفظ الملف بجهازك. افتح واتساب العيادة وأرفقه.');$('waOpen').hidden=false};
+  say('انحفظ الملف بموبايلك (التنزيلات).');$('waOpen').hidden=false};
 const csvFile=()=>{const q=c=>'"'+String(c).replace(/"/g,'""')+'"',p=P();
-  return new File(['\ufeff'+[['الاسم',p.name],['العمر',p.age],['الوظيفة',p.job],['نوع التدخين',typeName()],[],HEAD(),...rowsOut(S.entries)].map(r=>r.map(q).join(',')).join('\r\n')],fname('csv'),{type:'text/csv'})};
-function shareFile(kind){if(!S.entries.length)return say('بعدك ما سجّلت شي');let f=files.v===ver&&files[kind];
-  if(!f){prepare();return say('لحظة، جاري تجهيز الملف…')}
-  // Chrome on Android can't share .xlsx files; it can share .csv, which Excel opens the same way
-  if(kind==='xlsx'&&navigator.canShare&&!navigator.canShare({files:[f]})){const c=csvFile();if(navigator.canShare({files:[c]}))f=c}
-  if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).then(()=>say('إذا اخترت محادثة العيادة، وصل الملف ✓')).catch(e=>{if(!e||e.name!=='AbortError')saveFile(f)});
-  else saveFile(f)}
-$('sendPdf').addEventListener('click',()=>shareFile('pdf'));
-$('sendX').addEventListener('click',()=>shareFile('xlsx'));
+  return new File(['﻿'+[['الاسم',p.name],['العمر',p.age],['الوظيفة',p.job],['نوع التدخين',typeName()],[],HEAD(),...rowsOut(S.entries)].map(r=>r.map(q).join(',')).join('\r\n')],fname('csv'),{type:'text/csv'})};
+const pickFile=()=>{if(!S.entries.length){say('بعدك ما سجّلت شي');return null}const f=files.v===ver&&files[fmt];if(!f){prepare();say('لحظة، جاري تجهيز الملف…');return null}return f};
+// «أرسل» only ever sends; it never falls back to downloading
+$('sendFile').addEventListener('click',()=>{let f=pickFile();if(!f)return;
+  if(fmt==='xlsx'&&!canShareFile(f)){const c=csvFile();if(canShareFile(c))f=c}   // Chrome on Android shares .csv but not .xlsx
+  if(!canShareFile(f)){$('noShare').hidden=false;$('waOpen').hidden=false;return say('هذا المتصفح ما يرسل هذا الملف مباشرة. نزّله وأرفقه بالواتساب، أو افتح الرابط بـ Chrome أو Safari.')}
+  navigator.share({files:[f]}).then(()=>say('إذا اخترت محادثة العيادة، وصل الملف ✓'))
+    .catch(e=>{if(e&&e.name==='AbortError')return;$('noShare').hidden=false;$('waOpen').hidden=false;say('ما انبعث الملف ('+((e&&e.name)||'خطأ')+'). نزّله وأرفقه بالواتساب.')})});
+$('dlFile').addEventListener('click',()=>{const f=pickFile();if(f)saveFile(f)});
+$('fmt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fmt=b.dataset.f;$('fmt').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'))});
+$('cpLink').addEventListener('click',()=>copy(location.origin+location.pathname));
+if(!FRAMED&&!SHARE_OK){$('noShare').hidden=false;
+  if(ANDROID){$('openChrome').href='intent://'+location.host+location.pathname+'#Intent;scheme=https;package=com.android.chrome;end';$('openChrome').hidden=false}}
 let DL=null;
 const dl=async(kind)=>{if(!S.entries.length)return say('بعدك ما سجّلت شي');
   try{await DL.save({filename:fname(kind),data:kind==='pdf'?await buildPDF():xlsx()});say('انحفظ الملف ✓')}catch(e){say('ما انحفظ الملف')}};
