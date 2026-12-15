@@ -246,10 +246,10 @@ let ver=0,files={v:-1},busy=false;
 const BEFORE=['قلق أو توتر','ملل','عصبية','تعب','بعد الأكل','وياه الچاي','وياه الأصدقاء','عادة'];
 const AFTER=['ارتحت','ما تغيّر شي','ندمت','كحة أو ضيق'];
 const LV=['','خفيفة','متوسطة','قوية'];
-const TYPES={'جگاير':{btn:'دخّنت<br>جگارة',cnt:'سجائر اليوم',one:'جگارة',col:'عدد السكائر'},
- 'فيب':{btn:'استعملت<br>الفيب',cnt:'مرات الفيب اليوم',one:'مرة',col:'عدد المرات'},
- 'سحبة':{btn:'استعملت<br>السحبة',cnt:'مرات السحبة اليوم',one:'مرة',col:'عدد المرات'},
- 'نرگيلة':{btn:'دخّنت<br>نرگيلة',cnt:'جلسات النرگيلة اليوم',one:'جلسة',col:'عدد الجلسات'}};
+const TYPES={'جگاير':{btn:'دخّنت<br>جگارة',cnt:'سجائر اليوم',one:'جگارة',two:'جگارتين',few:'جگاير',col:'عدد السكائر'},
+ 'فيب':{btn:'استعملت<br>الفيب',cnt:'مرات الفيب اليوم',one:'مرة',two:'مرتين',few:'مرات',col:'عدد المرات'},
+ 'سحبة':{btn:'استعملت<br>السحبة',cnt:'مرات السحبة اليوم',one:'مرة',two:'مرتين',few:'مرات',col:'عدد المرات'},
+ 'نرگيلة':{btn:'دخّنت<br>نرگيلة',cnt:'جلسات النرگيلة اليوم',one:'جلسة',two:'جلستين',few:'جلسات',col:'عدد الجلسات'}};
 const KEY='smokeDiary.v1';
 let S={name:'',entries:[]};
 try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);if(d&&Array.isArray(d.entries))S=d}}catch(e){}
@@ -270,7 +270,8 @@ const sum=L=>L.reduce((s,e)=>s+(+e.n||1),0);
 const digits=s=>String(s).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776);
 const P=()=>S.profile;
 const typeName=()=>P().type==='other'?(P().other||'غيرها'):P().type;
-const K=()=>TYPES[P().type]||{btn:'دخّنت<br>'+esc(P().other||''),cnt:'مرات اليوم',one:'مرة',col:'العدد'};
+const K=()=>TYPES[P().type]||{btn:'دخّنت<br>'+esc(P().other||''),cnt:'مرات اليوم',one:'مرة',two:'مرتين',few:'مرات',col:'العدد'};
+const nU=n=>{const k=K();n=+n||0;return n===2?k.two:n>=3&&n<=10?n+' '+k.few:n+' '+k.one};
 const valid=p=>!!(p.name&&p.age&&+p.age>0&&+p.age<120&&p.job&&p.type&&(p.type!=='other'||p.other));
 const ready=()=>valid(P());
 const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2200)};
@@ -317,12 +318,13 @@ function render(){
   const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0],lowTop=Object.entries(low).sort((a,b)=>b[1]-a[1])[0];
   let card='';
   if(top)card+='<p>أكثر شي يخلّيك تدخّن: <b>'+esc(top[0])+'</b></p>';
-  if(nLow)card+='<p>رغبة خفيفة: <b>'+nLow+' '+esc(k.one)+'</b>'+(lowTop?'، أكثرها «'+esc(lowTop[0])+'»':'')+'. هذي أسهل شي تبدي تقطعه.</p>';
+  const st=stats();if(st&&st.topPer[2])card+='<p>أكثر وقت تدخّن بيه: <b>'+esc(st.topPer[0])+'</b> ('+esc(st.topPer[1])+')</p>';
+  if(nLow)card+='<p>رغبة خفيفة: <b>'+esc(nU(nLow))+'</b>'+(lowTop?'، أكثرها «'+esc(lowTop[0])+'»':'')+'. هذي أسهل شي تبدي تقطعه.</p>';
   const g={};all.forEach(e=>{(g[e.t.slice(0,10)]??=[]).push(e)});
   $('log').innerHTML='<h2>سجلّي</h2>'+(card?'<div class="top">'+card+'</div>':'')+
-   Object.keys(g).map(d=>'<div class="day"><h3>'+esc(dayName(d))+'<span>'+sum(g[d])+' '+esc(k.one)+'</span></h3>'+
+   Object.keys(g).map(d=>'<div class="day"><h3>'+esc(dayName(d))+'<span>'+esc(nU(sum(g[d])))+'</span></h3>'+
     g[d].map(e=>{const b=feel(e.before,e.nb),a=feel(e.after,e.na),lv=+e.need;
-     return '<button class="it" data-edit="'+esc(e.id)+'"><span class="tm">'+esc(t12(parse(e)))+'</span><span class="tx">'+(+e.n>1?esc(e.n)+' '+esc(k.one)+' · ':'')+
+     return '<button class="it" data-edit="'+esc(e.id)+'"><span class="tm">'+esc(t12(parse(e)))+'</span><span class="tx">'+(+e.n>1?esc(nU(+e.n))+' · ':'')+
      (b?'قبل: '+esc(b):'<em>قبل: —</em>')+(LV[lv]?'<b class="lv l'+lv+'">'+LV[lv]+'</b>':'')+'<i>'+(a?'بعد: '+esc(a):'بعد: —')+'</i></span><span class="ar" aria-hidden="true">‹</span></button>'}).join('')+'</div>').join('');
 }
 
@@ -389,8 +391,8 @@ function week(){
   const n=sum(L),one=K().one,cnt={};L.forEach(e=>(e.before||[]).forEach(f=>cnt[f]=(cnt[f]||0)+1));
   const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0],low=L.filter(e=>+e.need===1).reduce((a,e)=>a+(+e.n||1),0);
   const by={};L.forEach(e=>{const k=e.t.slice(0,10);by[k]=(by[k]||0)+(+e.n||1)});
-  return['آخر ٧ أيام: '+n+' '+one+' (المعدل '+(Math.round(n/span*10)/10)+' باليوم)',...(top?['أكثر سبب: '+top[0]]:[]),...(low?['رغبة خفيفة: '+low+' '+one]:[]),
-    ...Object.keys(by).sort().map(k=>dayName(k)+': '+by[k]+' '+one)];
+  return['آخر ٧ أيام: '+nU(n)+' (المعدل '+(Math.round(n/span*10)/10)+' باليوم)',...(top?['أكثر سبب: '+top[0]]:[]),...(low?['رغبة خفيفة: '+nU(low)]:[]),
+    ...Object.keys(by).sort().map(k=>dayName(k)+': '+nU(by[k]))];
 }
 function waText(){
   const head=['مفكرة التدخين',...prof(),'',...week(),''],rows=rowsOut(S.entries).map(line);
@@ -422,54 +424,121 @@ function zip(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
   const cs=cen.reduce((s,a)=>s+a.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
   return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
 const xe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function xlsx(){const p=P(),rows=[['مفكرة التدخين، عيادة الإقلاع عن التدخين'],['الاسم',p.name],['العمر',+p.age||p.age],['الوظيفة',p.job],['نوع التدخين',typeName()],[],HEAD(),...rowsOut(S.entries)],H=6;
-  const body=rows.map((r,ri)=>'<row r="'+(ri+1)+'">'+r.map((v,ci)=>{const ref=String.fromCharCode(65+ci)+(ri+1);
-    if(v===''||v==null)return'';if(typeof v==='number')return'<c r="'+ref+'"><v>'+v+'</v></c>';
-    const s=ri===H?' s="1"':(ri<5&&ci===0)?' s="2"':'';return'<c r="'+ref+'" t="inlineStr"'+s+'><is><t>'+xe(v)+'</t></is></c>'}).join('')+'</row>').join('');
-  const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+// rows: arrays of cells; a cell is a value or {v,s}; a row may be {s,c} to style the whole row. s: 1 header, 2 bold label, 3 percent
+function sheetXml(rows,widths,freeze){
+  const body=rows.map((r,ri)=>{const row=Array.isArray(r)?{c:r}:r,rs=row.s||0;
+    return'<row r="'+(ri+1)+'">'+(row.c||[]).map((c,ci)=>{let v=c,st=rs;if(c&&typeof c==='object'){v=c.v;st=c.s??rs}
+      if(v===''||v==null)return'';const ref=String.fromCharCode(65+ci)+(ri+1),sa=st?' s="'+st+'"':'';
+      return typeof v==='number'?'<c r="'+ref+'"'+sa+'><v>'+v+'</v></c>':'<c r="'+ref+'" t="inlineStr"'+sa+'><is><t>'+xe(v)+'</t></is></c>'}).join('')+'</row>'}).join('');
+  return X+'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0">'+(freeze?'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>':'')+'</sheetView></sheetViews><cols>'+widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+body+'</sheetData></worksheet>'}
+function xlsx(){
+  const sheets=[['الإحصائيات',statRows(),[36,28,12,20,24],false],['السجل',[{s:1,c:HEAD()},...rowsOut(S.entries)],[14,12,12,14,34,34],true]];
+  const R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',CT='application/vnd.openxmlformats-officedocument.spreadsheetml.';
   return zip([
-  ['[Content_Types].xml',X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
-  ['_rels/.rels',X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-  ['xl/workbook.xml',X+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="المفكرة" sheetId="1" r:id="rId1"/></sheets></workbook>'],
-  ['xl/_rels/workbook.xml.rels',X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
-  ['xl/styles.xml',X+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FF114E8A"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF114E8A"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf fontId="2" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
-  ['xl/worksheets/sheet1.xml',X+'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews><cols><col min="1" max="1" width="14" customWidth="1"/><col min="2" max="2" width="16" customWidth="1"/><col min="3" max="4" width="14" customWidth="1"/><col min="5" max="6" width="34" customWidth="1"/></cols><sheetData>'+body+'</sheetData></worksheet>']])}
-// PDF report: pages drawn on canvas (the phone shapes the Arabic), saved as JPEG pages in a small PDF
+  ['[Content_Types].xml',X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="'+CT+'sheet.main+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="'+CT+'worksheet+xml"/>').join('')+'<Override PartName="/xl/styles.xml" ContentType="'+CT+'styles+xml"/></Types>'],
+  ['_rels/.rels',X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+R+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+  ['xl/workbook.xml',X+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="'+R+'"><sheets>'+sheets.map((sh,i)=>'<sheet name="'+xe(sh[0])+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>'],
+  ['xl/_rels/workbook.xml.rels',X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+R+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="'+R+'/styles" Target="styles.xml"/></Relationships>'],
+  ['xl/styles.xml',X+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FF114E8A"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF114E8A"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf fontId="2" applyFont="1"/><xf numFmtId="9" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+  ...sheets.map((sh,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',sheetXml(sh[1],sh[2],sh[3])])])}
 const fmtDay=d=>days[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1);
 const fname=ext=>('مفكرة-التدخين-'+(P().name||'').trim().replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,'-')+'-'+ymd(new Date())+'.'+ext).replace(/-+/g,'-');
+// ---------- statistics (the app, the PDF and the Excel file all use these) ----------
+const pct=x=>Math.round(x*100)+'%';
+const hh=h=>{const H=h%24;return(H%12||12)+(H<12?' ص':' م')};
+const span2=(a,b)=>hh(a)+' – '+hh(b);
+const tmin=m=>t12(new Date(2000,0,1,Math.floor(m/60),Math.round(m%60)));
+const pl=(n,one,two,few)=>n===1?one:n===2?two:n>=3&&n<=10?n+' '+few:n+' '+one;
+const dur=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60,H=pl(h,'ساعة','ساعتين','ساعات'),D=pl(r,'دقيقة','دقيقتين','دقايق');return h&&r?H+' و'+D:h?H:D};
+const nDays=n=>n===1?'يوم واحد':n===2?'يومين':n<=10?n+' أيام':n+' يوم';
+const topKey=o=>{const e=Object.entries(o).sort((a,b)=>b[1]-a[1])[0];return e?e[0]:'—'};
+const dateOf=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)};
+const lvAvg=v=>v==null?'—':(Math.round(v*10)/10)+' ('+LV[Math.round(v)]+')';
+const PERIODS=[['بعد نص الليل',0,4],['الصبح الباكر',4,8],['الصبح',8,12],['الظهر',12,15],['العصر',15,18],['المغرب',18,21],['الليل',21,24]];
+function stats(){
+  const L=asc(S.entries);if(!L.length)return null;
+  const N=e=>+e.n||1,total=sum(L),mins=e=>{const d=parse(e);return d.getHours()*60+d.getMinutes()},avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+  const byDay={};L.forEach(e=>(byDay[e.t.slice(0,10)]??=[]).push(e));const dk=Object.keys(byDay).sort();
+  const d0=parse(L[0]),d1=parse(L[L.length-1]),span=Math.max(1,Math.round((new Date(d1.toDateString())-new Date(d0.toDateString()))/864e5)+1);
+  const days=dk.map(d=>[d,sum(byDay[d])]),gaps=[];dk.forEach(d=>{const l=byDay[d];for(let i=1;i<l.length;i++)gaps.push(mins(l[i])-mins(l[i-1]))});
+  const per=PERIODS.map(([n,a,b])=>[n,span2(a,b),L.filter(e=>{const h=parse(e).getHours();return h>=a&&h<b}).reduce((x,e)=>x+N(e),0)]);
+  const hrs=Array(24).fill(0);L.forEach(e=>hrs[parse(e).getHours()]+=N(e));const th=hrs.indexOf(Math.max(...hrs));
+  const R={};L.forEach(e=>(e.before||[]).forEach(r=>{const o=R[r]??={n:0,lv:[],af:{}};o.n+=N(e);if(LV[+e.need])o.lv.push(+e.need);(e.after||[]).forEach(x=>o.af[x]=(o.af[x]||0)+1)}));
+  const A={};L.forEach(e=>(e.after||[]).forEach(x=>A[x]=(A[x]||0)+N(e)));
+  return{total,span,avgDay:total/span,days,maxDay:days.reduce((a,b)=>b[1]>a[1]?b:a),minDay:days.reduce((a,b)=>b[1]<a[1]?b:a),
+    first:avg(dk.map(d=>mins(byDay[d][0]))),last:avg(dk.map(d=>mins(byDay[d][byDay[d].length-1]))),
+    gapAvg:gaps.length?avg(gaps):null,gapMax:gaps.length?Math.max(...gaps):null,
+    per,topPer:per.reduce((a,b)=>b[2]>a[2]?b:a),topHour:[th,hrs[th]],
+    reasons:Object.entries(R).sort((a,b)=>b[1].n-a[1].n).map(([r,o])=>[r,o.n,o.lv.length?avg(o.lv):null,topKey(o.af)]),
+    after:Object.entries(A).sort((a,b)=>b[1]-a[1]),
+    lv:[1,2,3].map(l=>{const LL=L.filter(e=>+e.need===l),rc={};LL.forEach(e=>(e.before||[]).forEach(r=>rc[r]=(rc[r]||0)+1));return[LV[l],sum(LL),topKey(rc)]})};
+}
+function keyFacts(s){const one=K().one;return[
+  ['أكثر وقت تدخّن بيه',s.topPer[0]+' ('+s.topPer[1]+')، '+nU(s.topPer[2])],
+  ['أكثر ساعة',span2(s.topHour[0],s.topHour[0]+1)+'، '+nU(s.topHour[1])],
+  ['معدل وقت أول '+one+' باليوم',tmin(s.first)],['معدل وقت آخر '+one+' باليوم',tmin(s.last)],
+  ['معدل الوقت بين '+one+' و'+one,s.gapAvg==null?'—':dur(s.gapAvg)],['أطول مدة بدون تدخين (خلال اليوم)',s.gapMax==null?'—':dur(s.gapMax)],
+  ['أكثر يوم',fmtDay(dateOf(s.maxDay[0]))+'، '+nU(s.maxDay[1])],['أقل يوم',fmtDay(dateOf(s.minDay[0]))+'، '+nU(s.minDay[1])]]}
+// the same statistics as spreadsheet rows (Excel sheet «الإحصائيات», and the top of the CSV)
+function statRows(){const s=stats(),p=P(),T=s.total,B=t=>({v:t,s:2}),H=a=>({s:1,c:a}),Pc=x=>({v:Math.round(x/T*1000)/1000,s:3}),L=asc(S.entries);
+  return[[B('مفكرة التدخين، عيادة الإقلاع عن التدخين')],[B('الاسم'),p.name],[B('العمر'),+p.age||p.age],[B('الوظيفة'),p.job],[B('نوع التدخين'),typeName()],
+   [B('الفترة'),'من '+fmtDay(parse(L[0]))+' إلى '+fmtDay(parse(L[L.length-1]))+' ('+nDays(s.span)+')'],[],
+   [B('ملخص')],[B('المجموع'),T],[B('المعدل باليوم'),Math.round(s.avgDay*10)/10],...keyFacts(s).map(([a,b])=>[B(a),b]),[],
+   [B('متى تدخّن؟')],H(['الوقت','الساعات','العدد','النسبة']),...s.per.map(r=>[r[0],r[1],r[2],Pc(r[2])]),[],
+   [B('ليش تدخّن؟')],H(['السبب','العدد','النسبة','معدل شدة الرغبة','أكثر شعور بعدها']),...s.reasons.map(r=>[r[0],r[1],Pc(r[1]),lvAvg(r[2]),r[3]]),[],
+   [B('شدة الرغبة')],H(['الشدة','العدد','النسبة','أكثر سبب']),...s.lv.map(r=>[r[0],r[1],Pc(r[1]),r[2]]),[],
+   [B('شعورك بعد التدخين')],H(['الشعور','العدد','النسبة']),...s.after.map(r=>[r[0],r[1],Pc(r[1])]),[],
+   [B('حسب الأيام')],H(['اليوم','العدد']),...s.days.map(r=>[fmtDay(dateOf(r[0])),r[1]])]}
 async function buildPDF(){
-  try{await Promise.all(['500 24px Cairo','700 24px Cairo','800 24px Cairo','900 24px Cairo'].map(x=>document.fonts.load(x)))}catch(e){}
+  try{await Promise.all(['500 24px Cairo','600 24px Cairo','700 24px Cairo','800 24px Cairo','900 24px Cairo'].map(x=>document.fonts.load(x)))}catch(e){}
   const W=1240,H=1754,M=64,BOT=H-100,FF='Cairo,"Geeza Pro","Noto Naskh Arabic","Noto Sans Arabic",Tahoma,sans-serif';
   const NAVY='#114E8A',TEAL='#1BB3C9',OR='#F28A2E',INK='#0f2f52',MUTE='#5b7590',SKY='#E6F5FA',LINE='#d5e9f2';
-  const k=K(),p=P(),L=asc(S.entries),pages=[];let g,y;
+  const k=K(),p=P(),L=asc(S.entries),st=stats(),pages=[];let g,y;
   const page=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.direction='rtl';pages.push(c);y=M};
   const f=(w,z)=>{g.font=w+' '+z+'px '+FF};
   const T=(t,x,yy,w,z,col,al)=>{f(w,z);g.fillStyle=col;g.textAlign=al||'right';g.fillText(String(t),x,yy)};
   const tw=(t,w,z)=>{f(w,z);return g.measureText(String(t)).width};
   const wrap=(t,max,w,z)=>{f(w,z);const out=[];let ln='';for(const wd of String(t).split(/\s+/).filter(Boolean)){const tt=ln?ln+' '+wd:wd;if(g.measureText(tt).width>max&&ln){out.push(ln);ln=wd}else ln=tt}if(ln)out.push(ln);return out.length?out:['—']};
   const rr=(x,yy,w,h,r,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x+r,yy);g.arcTo(x+w,yy,x+w,yy+h,r);g.arcTo(x+w,yy+h,x,yy+h,r);g.arcTo(x,yy+h,x,yy,r);g.arcTo(x,yy,x+w,yy,r);g.closePath();g.fill()};
-  page();
-  g.fillStyle=NAVY;g.fillRect(0,0,W,210);
+  const sec=t=>{if(y+220>BOT)page();T(t,W-M,y+44,900,40,NAVY);g.fillStyle=OR;g.fillRect(W-M-110,y+62,110,6);y+=96};
+  const kvs=(title,items)=>{const rh=44;if(y+50+items.length*rh+26>BOT)page();T(title,W-M,y+30,900,30,NAVY);y+=50;
+    items.forEach(([a,b],i)=>{if(i%2){g.fillStyle='#F4FAFD';g.fillRect(M,y,W-2*M,rh)}T(a,W-M-14,y+30,600,23,MUTE);T(b,W-M-500,y+30,800,24,INK);y+=rh});y+=26};
+  const table=(title,cols,rows,o={})=>{if(!rows.length)return;const rh=46,full=96+rows.length*rh+26;
+    if(y+Math.min(full,96+rh*3)>BOT||(y+full>BOT&&full<BOT-M))page();
+    T(title,W-M,y+30,900,30,NAVY);y+=46;const xs=[];{let x=W-M;cols.forEach(([,w])=>{xs.push(x);x-=w})}
+    const head=()=>{rr(M,y,W-2*M,50,12,NAVY);cols.forEach(([h],i)=>{if(h)T(h,xs[i]-14,y+34,800,22,'#fff')});y+=50};head();
+    const mx=o.bar==null?1:Math.max(1,...rows.map(r=>+r[o.val]||0));
+    rows.forEach((r,ri)=>{if(y+rh>BOT){page();head()}if(ri%2){g.fillStyle='#F4FAFD';g.fillRect(M,y,W-2*M,rh)}
+      r.forEach((v,i)=>{if(i===o.bar){const n=+r[o.val]||0,bw=n?Math.max(6,(cols[i][1]-40)*n/mx):0;if(bw)rr(xs[i]-14-bw,y+14,bw,18,9,ri===o.hi?OR:TEAL)}
+        else T(v,xs[i]-14,y+31,i===0?800:500,22,ri===o.hi&&i===0?OR:INK)});
+      g.fillStyle=LINE;g.fillRect(M,y+rh-1,W-2*M,1);y+=rh});y+=26};
+  // first page: who, when, and the headline numbers
+  page();g.fillStyle=NAVY;g.fillRect(0,0,W,210);
   try{g.drawImage(document.querySelector('header img'),W-M-140,35,140,140)}catch(e){}
   T('مفكرة التدخين',W-M-168,108,900,56,'#fff');T('عيادة الإقلاع عن التدخين',W-M-168,158,700,30,'#9fe3ee');
   const now=new Date();T('تاريخ التقرير',M,95,500,24,'#cfe6f5','left');T(now.getDate()+'/'+(now.getMonth()+1)+'/'+now.getFullYear(),M,140,800,32,'#fff','left');
   y=248;rr(M,y,W-2*M,150,24,SKY);
   const kv=(a,b,x,yy)=>{T(a,x,yy,600,26,MUTE);T(b,x-tw(a,600,26)-12,yy,800,30,INK)};
   kv('الاسم:',p.name,W-M-36,y+62);kv('العمر:',p.age,W/2-10,y+62);kv('الوظيفة:',p.job,W-M-36,y+120);kv('نوع التدخين:',typeName(),W/2-10,y+120);
-  const d0=parse(L[0]),d1=parse(L[L.length-1]),span=Math.max(1,Math.round((new Date(d1.toDateString())-new Date(d0.toDateString()))/864e5)+1);
-  y+=206;T('الفترة: من '+fmtDay(d0)+' إلى '+fmtDay(d1)+' ('+span+(span>10?' يوم':' أيام')+')',W-M,y,700,28,INK);
-  y+=34;const gap=20,cw=(W-2*M-3*gap)/4,ch=150,total=sum(L),lvc=[0,0,0,0];L.forEach(e=>{const l=+e.need;if(l>=1&&l<=3)lvc[l]+=(+e.n||1)});
-  [[total,'المجموع ('+k.one+')',SKY,NAVY],[Math.round(total/span*10)/10,'المعدل باليوم',SKY,NAVY],[lvc[1],'رغبة خفيفة','#e3f7fa','#0b8a99'],[lvc[3],'رغبة قوية','#fde9d6',OR]]
+  y+=206;T('الفترة: من '+fmtDay(parse(L[0]))+' إلى '+fmtDay(parse(L[L.length-1]))+' ('+nDays(st.span)+')',W-M,y,700,28,INK);
+  y+=34;const gap=20,cw=(W-2*M-3*gap)/4,ch=150,lvc=st.lv.map(r=>r[1]);
+  [[st.total,'المجموع ('+k.one+')',SKY,NAVY],[Math.round(st.avgDay*10)/10,'المعدل باليوم',SKY,NAVY],[lvc[0],'رغبة خفيفة','#e3f7fa','#0b8a99'],[lvc[2],'رغبة قوية','#fde9d6',OR]]
    .forEach(([v,lab,bg,col],i)=>{const x=W-M-(i+1)*cw-i*gap;rr(x,y,cw,ch,22,bg);T(v,x+cw/2,y+84,900,58,col,'center');T(lab,x+cw/2,y+126,700,24,MUTE,'center')});
-  y+=ch+62;
-  const cnt={};L.forEach(e=>(e.before||[]).forEach(r=>cnt[r]=(cnt[r]||0)+1));const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  if(top.length){T('أكثر الأسباب قبل التدخين',W-M,y,900,32,NAVY);const mx=top[0][1],lw=300,bw=W-2*M-lw-90;
-    top.forEach(([r,c])=>{y+=54;T(r,W-M,y,700,26,INK);const w=Math.max(10,bw*c/mx);rr(W-M-lw-w,y-27,w,30,15,TEAL);T(c,W-M-lw-w-14,y-3,800,26,INK)});y+=56}
-  const ac={};L.forEach(e=>(e.after||[]).forEach(r=>ac[r]=(ac[r]||0)+1));const at=Object.entries(ac).sort((a,b)=>b[1]-a[1]);
-  if(at.length){wrap('شعوره بعد التدخين: '+at.map(([r,c])=>r+' ('+c+')').join('، '),W-2*M,700,26).forEach(t=>{T(t,W-M,y,700,26,INK);y+=40});y+=14}
+  y+=ch+44;
+  // statistics
+  sec('الإحصائيات');
+  kvs('أهم الأرقام',keyFacts(st));
+  table('متى تدخّن؟',[['الوقت',230],['الساعات',230],['العدد',110],['النسبة',110],['',432]],st.per.map(r=>[r[0],r[1],r[2],pct(r[2]/st.total),'']),{bar:4,val:2,hi:st.per.indexOf(st.topPer)});
+  table('ليش تدخّن؟',[['السبب',260],['العدد',100],['النسبة',110],['معدل شدة الرغبة',220],['أكثر شعور بعدها',422]],st.reasons.map(r=>[r[0],r[1],pct(r[1]/st.total),lvAvg(r[2]),r[3]]),{hi:0});
+  table('شدة الرغبة',[['الشدة',240],['العدد',110],['النسبة',120],['أكثر سبب',642]],st.lv.map(r=>[r[0],r[1],pct(r[1]/st.total),r[2]]));
+  table('شعورك بعد التدخين',[['الشعور',330],['العدد',110],['النسبة',120],['',552]],st.after.map(r=>[r[0],r[1],pct(r[1]/st.total),'']),{bar:3,val:1});
+  table('حسب الأيام',[['اليوم',330],['العدد',110],['',672]],st.days.map(r=>[fmtDay(dateOf(r[0])),r[1],'']),{bar:2,val:1,hi:st.days.indexOf(st.maxDay)});
+  // the detailed log on its own pages
+  page();sec('السجل التفصيلي');
   const cols=[['التاريخ',190],['الوقت',125],['العدد',80],['الرغبة',115],['الشعور قبل',320],['الشعور بعد',W-2*M-830]],xs=[];{let x=W-M;cols.forEach(([,w])=>{xs.push(x);x-=w})}
   const head=()=>{rr(M,y,W-2*M,58,14,NAVY);cols.forEach(([h],i)=>T(h,xs[i]-14,y+39,800,24,'#fff'));y+=58};
-  if(y+58+60>BOT)page();head();let prev='',zebra=0,fresh=true;
+  head();let prev='',zebra=0,fresh=true;
   L.forEach(e=>{const d=parse(e),lv=+e.need,day=e.t.slice(0,10);
     const cells=[day!==prev||fresh?fmtDay(d):'',t12(d),String(+e.n||1),LV[lv]||'—',feel(e.before,e.nb)||'—',feel(e.after,e.na)||'—'];
     const lines=cells.map((v,i)=>i>=4?wrap(v,cols[i][1]-28,500,23):[v]),rh=Math.max(...lines.map(l=>l.length))*34+22;
@@ -516,8 +585,9 @@ function updSend(){if(FRAMED)return;const has=S.entries.length,ok=files.v===ver;
     '«تنزيل» يحفظ الملف بموبايلك، وبعدين ترفقه بمحادثة العيادة بالواتساب (07729256896).'}
 const saveFile=f=>{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download='smoking-diary-'+ymd(new Date())+'.'+f.name.split('.').pop();document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
   say('انحفظ الملف بموبايلك (التنزيلات).');$('waOpen').hidden=false};
-const csvFile=()=>{const q=c=>'"'+String(c).replace(/"/g,'""')+'"',p=P();
-  return new File(['﻿'+[['الاسم',p.name],['العمر',p.age],['الوظيفة',p.job],['نوع التدخين',typeName()],[],HEAD(),...rowsOut(S.entries)].map(r=>r.map(q).join(',')).join('\r\n')],fname('csv'),{type:'text/csv'})};
+const csvFile=()=>{const q=c=>'"'+String(c).replace(/"/g,'""')+'"',val=c=>c&&typeof c==='object'?(c.s===3?Math.round(c.v*100)+'%':c.v):c;
+  const rows=[...statRows(),[],[{v:'السجل التفصيلي'}],{c:HEAD()},...rowsOut(S.entries)];
+  return new File(['﻿'+rows.map(r=>(Array.isArray(r)?r:r.c||[]).map(c=>q(val(c)??'')).join(',')).join('\r\n')],fname('csv'),{type:'text/csv'})};
 const pickFile=()=>{if(!S.entries.length){say('بعدك ما سجّلت شي');return null}const f=files.v===ver&&files[fmt];if(!f){prepare();say('لحظة، جاري تجهيز الملف…');return null}return f};
 // «أرسل» only ever sends; it never falls back to downloading
 $('sendFile').addEventListener('click',()=>{let f=pickFile();if(!f)return;
